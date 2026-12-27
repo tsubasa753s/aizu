@@ -8,7 +8,7 @@ button{font:inherit;color:var(--tx);background:#262a34;border:1px solid #3a4050;
 #w{min-height:100vh;padding:8px 10px;display:flex;flex-direction:column;gap:6px;transition:background .1s}
 #w.HIGH{background:#0e7a35}#w.LOW{background:#b91c1c}#w.pre{background:#7a5200}#w.bad{background:#3b3f4a}
 .r{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}.b{font-size:32px;font-weight:900;line-height:1.1}.c{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.s{font-size:13px;color:#e6e8ee}.r button{padding:5px 12px;font-size:14px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.35)}
+.s{font-size:13px;color:#e6e8ee}.n{font-size:15px;font-weight:700}.bar{height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}.bar i{display:block;height:100%;background:#fff}.r button{padding:5px 12px;font-size:14px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.35)}
 </style>
 <style>main{max-width:560px;margin:24px auto;padding:0 16px;line-height:1.8}main h1{font-size:20px}main input{font:inherit;width:100%;padding:8px;border-radius:8px;border:1px solid #3a4050;background:#0e1014;color:var(--tx)}#go{font-size:18px;font-weight:700;background:#14532d;margin:12px 8px 12px 0}#host{border:1px solid #3a4050;border-radius:12px;overflow:hidden;width:320px;max-width:100%}#host #w{min-height:118px}.m{color:var(--mut);font-size:14px}</style>
 </head><body><main>
@@ -21,7 +21,7 @@ button{font:inherit;color:var(--tx);background:#262a34;border:1px solid #3a4050;
 <p class="m">このページは合図を見せるだけです。業者の画面には何もしません。注文は自分の手で押します。</p>
 </main>
 <script>
-const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pc=0,pcOk=null,rec=[],sig=[],pre={},ac=null,pip=null,note='';
+const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pc=0,pcOk=null,rec=[],open=[],sig=[],pre={},ac=null,pip=null,note='';
 const W=$('w'),now=()=>performance.now()/1000,ok=t=>/^aizu-[0-9a-f]{16}$/.test(t);
 // 合図の名前は URL の # の後ろ（サーバーには送られない）
 function begin(t){topic=t;$('set').hidden=true;history.replaceState(null,'',location.pathname+location.search+'#'+t);connect()}
@@ -38,23 +38,25 @@ function got(x,old){const T=x.title||'';
  else if(p&&old<60){pre[p[1]]={dir:p[2],at:now()-old};tone(520,0,.08);draw()}}
 function add(s){if(now()-s.at>45||(s.id&&sig.some(q=>q.id===s.id)))return;delete pre[s.coin];sig.push(s);(s.dir==='HIGH'?[660,880,1100]:[880,660,440]).forEach((f,i)=>tone(f,i*.12,.11));draw()}
 function tone(f,t,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.1;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}
+const NAME='🐢3分先生',mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let last='';
 function draw(){const n=now();sig=sig.filter(s=>n-s.at<=45);for(const k in pre)if(n-pre[k].at>75)delete pre[k];
  if(topic&&n-beat>100)connect();                       // 45秒ごとの生存確認が途切れたら、つなぎ直す
  const off=topic&&(!es||es.readyState!==1),dead=topic&&pcOk!==null&&wall()-pc>2400,s=sig[0],pk=Object.keys(pre)[0];let c='',h='';
- if(s){const e=Math.floor(n-s.at);c=s.dir;h=`<div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">${e}秒</span></div><div class="r"><span class="s">${e<=30?'3分・いま押す':'3分・おそめ（45秒で見送り）'}${sig.length>1?`／次 ${sig[1].coin} ${sig[1].dir}`:''}</span><span><button data-a="ok">押した</button> <button data-a="no">見送り</button></span></div>`}
+ if(s){const e=n-s.at,late=e>30,left=Math.max(0,Math.ceil((late?45:30)-e));c=s.dir;h=`<div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">あと${left}秒</span></div><div class="bar"><i style="width:${Math.round(left/(late?15:30)*100)}%"></i></div><div class="r"><span class="n">${NAME}・${late?'おそめ':'3分'}</span><span><button data-a="ok">押した</button> <button data-a="no">見送り</button></span></div>${sig.length>1?`<div class="s">次：${sig[1].coin} ${sig[1].dir}</div>`:''}`}
  else if(!topic){h='<div class="r"><span class="c">名前を入れてください</span></div>'}
  else if(off||dead||pcOk===false){c='bad';h=`<div class="r"><span class="c">⚠ 合図が止まっています</span></div><div class="r"><span class="s">${off?'ネットにつなぎ直しています':dead?'家のPCから知らせがありません':note}</span><button data-a="ask">もう一度</button></div>`}
- else if(pk){c='pre';h=`<div class="r"><span class="c">構えて ${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="s">まだ押さない。銘柄と3分を選んで待つ</div>`}
+ else if(pk){c='pre';h=`<div class="r"><span class="c">構えて ${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="s">${NAME}の予告。まだ押さない<br>銘柄と3分を選んで待つ</div>`}
  else h=`<div class="r"><span class="c">待っています</span><span class="s">${pcOk===null?'家のPCを確認中':'家のPC OK'}</span></div>`;
+ open=open.filter(o=>o.end>n);if(open.length)h+=`<div class="s">⏳ 判定まで ${open.slice(0,3).map(o=>`${o.coin}${o.dir==='HIGH'?'▲':'▼'} ${mmss(Math.ceil(o.end-n))}`).join('　')}${open.length>3?` ほか${open.length-3}`:''}</div>`;
  if(c+h!==last){last=c+h;W.className=c;W.innerHTML=h}document.title=s?`${s.dir} ${s.coin}`:'合図の小窓'}
-W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask')connect();else{const s=sig.shift();if(s&&s.id&&a.dataset.a==='ok'){rec.push([s.id,s.coin,s.dir,(now()-s.at).toFixed(1)]);save()}}draw()});
+W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask')connect();else{const s=sig.shift();if(s&&a.dataset.a==='ok')open.push({coin:s.coin,dir:s.dir,end:now()+180});if(s&&s.id&&a.dataset.a==='ok'){rec.push([s.id,s.coin,s.dir,(now()-s.at).toFixed(1)]);save()}}draw()});
 function save(){const v=rec.map(r=>+r[3]).sort((a,b)=>a-b);$('rec').textContent=rec.length?`記録 ${rec.length}回・押すまでの真ん中 ${v[v.length>>1]}秒`:'記録はまだありません';$('csv').hidden=!rec.length}
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffid,通貨,向き,押すまでの秒\n'+rec.map(r=>r.join()).join('\n')],{type:'text/csv'}));a.download='押した記録.csv';a.click()};
 $('snd').onclick=()=>{if(ac){ac.close();ac=null}else{ac=new AudioContext();tone(660,0,.1)}$('snd').textContent='音：'+(ac?'あり':'なし')};
 $('test').onclick=()=>{pre.ETH={dir:'HIGH',at:now()};draw();setTimeout(()=>add({id:'',dir:'HIGH',coin:'ETH',at:now()}),3000)};
 $('go').onclick=async()=>{if(pip)return;if(!('documentPictureInPicture'in window)){$('info').textContent='このブラウザでは浮かぶ小窓を出せません。このページを別の窓にして、業者の画面の横に置いてください。';return}
- try{pip=await documentPictureInPicture.requestWindow({width:340,height:175})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
+ try{pip=await documentPictureInPicture.requestWindow({width:340,height:205})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
  pip.document.documentElement.lang='ja';pip.document.head.append($('css').cloneNode(true));pip.document.body.append(W);pip.addEventListener('pagehide',()=>{$('host').append(W);pip=null})};
 // 裏のタブでも止まらない時計
 new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))).onmessage=draw;
