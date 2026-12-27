@@ -16,37 +16,41 @@ button{font:inherit;color:var(--tx);background:#262a34;border:1px solid #3a4050;
 <div id="set"><label>合図の名前（家のPCの「スマホ通知」に出る aizu- から始まる文字）<input id="tp" autocomplete="off" spellcheck="false" placeholder="aizu-"></label></div>
 <button id="go">小窓を出す</button><button id="snd">音：なし</button> <button id="test">見え方を試す</button>
 <div id="host"><div id="w" aria-live="assertive"></div></div>
-<p class="m" id="info">小窓を閉じても、このページを開いている間は合図を受け取ります。このページは閉じないでください。</p>
+<p><span id="rec">記録はまだありません</span> <button id="csv" hidden>記録を保存（CSV）</button></p>
+<p class="m" id="info">小窓を閉じても、このページを開いている間は合図を受け取ります。このページは閉じないでください。閉じると記録も消えます。</p>
 <p class="m">このページは合図を見せるだけです。業者の画面には何もしません。注文は自分の手で押します。</p>
 </main>
 <script>
-const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pong=0,pcOk=null,asked=0,miss=0,sig=[],pre={},ac=null,pip=null,note='';
+const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pc=0,pcOk=null,rec=[],sig=[],pre={},ac=null,pip=null,note='';
 const W=$('w'),now=()=>performance.now()/1000,ok=t=>/^aizu-[0-9a-f]{16}$/.test(t);
 // 合図の名前は URL の # の後ろ（サーバーには送られない）
-function begin(t){topic=t;$('set').hidden=true;history.replaceState(null,'',location.pathname+location.search+'#'+t);connect();ask()}
+function begin(t){topic=t;$('set').hidden=true;history.replaceState(null,'',location.pathname+location.search+'#'+t);connect()}
 $('tp').oninput=e=>{const t=e.target.value.trim();if(ok(t))begin(t)};
-function connect(){if(es)es.close();beat=now();es=new EventSource(`${SV}/${topic},${topic}-pc/sse`);es.onopen=()=>beat=now();es.addEventListener('keepalive',()=>beat=now());es.onmessage=e=>{beat=now();try{got(JSON.parse(e.data))}catch(_){}}}
-function ask(){if(asked>pong)miss++;asked=now();fetch(`${SV}/${topic}-ok`,{method:'POST',body:'ping_'+Date.now()}).catch(()=>{})}
-function got(x){const T=x.title||'';
- if(x.topic===topic+'-pc'){pong=now();miss=0;pcOk=x.message==='OK';note=pcOk?'':x.message;return draw()}
+const wall=()=>Date.now()/1000;
+function connect(){if(es)es.close();beat=now();es=new EventSource(`${SV}/${topic},${topic}-pc/sse`);es.onopen=()=>{beat=now();past()};es.addEventListener('keepalive',()=>beat=now());es.onmessage=e=>{beat=now();try{got(JSON.parse(e.data),0)}catch(_){}}}
+// つないだ時に、直前の1時間分を見る（家のPCの様子と、つなぎ直しの間の取りこぼし）
+async function past(){try{const t=await(await fetch(`${SV}/${topic},${topic}-pc/json?poll=1&since=60m`)).text();for(const l of t.trim().split('\n'))if(l){const x=JSON.parse(l);if(x.event==='message')got(x,Math.max(0,wall()-x.time))}pcOk=pcOk===null?false:pcOk;draw()}catch(_){}}
+function got(x,old){const T=x.title||'';
+ if(x.topic===topic+'-pc'){if(x.time>=pc){pc=x.time;pcOk=x.message==='OK';note=pcOk?'':x.message}return draw()}
  const m=T.match(/^(?:🟢⬆|🔴⬇) (HIGH|LOW)｜(BTC|ETH)｜3分/u),p=T.match(/^👀 構えて (BTC|ETH) (?:⬆|⬇)(HIGH|LOW)/u);
- if(m||p){pong=now();miss=0;pcOk=true}
- if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;add({id,dir:m[1],coin:m[2],at:now()-late})}
- else if(p){pre[p[1]]={dir:p[2],at:now()};tone(520,0,.08);draw()}}
+ if((m||p)&&x.time>=pc){pc=x.time;pcOk=true}
+ if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;add({id,dir:m[1],coin:m[2],at:now()-late-old})}
+ else if(p&&old<60){pre[p[1]]={dir:p[2],at:now()-old};tone(520,0,.08);draw()}}
 function add(s){if(now()-s.at>45||(s.id&&sig.some(q=>q.id===s.id)))return;delete pre[s.coin];sig.push(s);(s.dir==='HIGH'?[660,880,1100]:[880,660,440]).forEach((f,i)=>tone(f,i*.12,.11));draw()}
 function tone(f,t,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.1;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}
 let last='';
 function draw(){const n=now();sig=sig.filter(s=>n-s.at<=45);for(const k in pre)if(n-pre[k].at>75)delete pre[k];
  if(topic&&n-beat>100)connect();                       // 45秒ごとの生存確認が途切れたら、つなぎ直す
- if(topic&&n-asked>(asked>pong?(miss<2?20:600):pcOk===false?120:1800))ask();   // ふだんは30分ごと。返事がなければ20秒後に2回、そのあと10分ごと
- const off=topic&&(!es||es.readyState!==1),dead=topic&&asked>pong&&(miss>0||n-asked>15),s=sig[0],pk=Object.keys(pre)[0];let c='',h='';
+ const off=topic&&(!es||es.readyState!==1),dead=topic&&pcOk!==null&&wall()-pc>2400,s=sig[0],pk=Object.keys(pre)[0];let c='',h='';
  if(s){const e=Math.floor(n-s.at);c=s.dir;h=`<div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">${e}秒</span></div><div class="r"><span class="s">${e<=30?'3分・いま押す':'3分・おそめ（45秒で見送り）'}${sig.length>1?`／次 ${sig[1].coin} ${sig[1].dir}`:''}</span><span><button data-a="ok">押した</button> <button data-a="no">見送り</button></span></div>`}
  else if(!topic){h='<div class="r"><span class="c">名前を入れてください</span></div>'}
- else if(off||dead||pcOk===false){c='bad';h=`<div class="r"><span class="c">⚠ 合図が止まっています</span></div><div class="r"><span class="s">${off?'ネットにつなぎ直しています':dead?'家のPCから返事がありません':note}</span><button data-a="ask">もう一度</button></div>`}
+ else if(off||dead||pcOk===false){c='bad';h=`<div class="r"><span class="c">⚠ 合図が止まっています</span></div><div class="r"><span class="s">${off?'ネットにつなぎ直しています':dead?'家のPCから知らせがありません':note}</span><button data-a="ask">もう一度</button></div>`}
  else if(pk){c='pre';h=`<div class="r"><span class="c">構えて ${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="s">まだ押さない。銘柄と3分を選んで待つ</div>`}
- else h=`<div class="r"><span class="c">待っています</span><span class="s">${pong?'家のPC OK':'家のPCを確認中'}</span></div>`;
+ else h=`<div class="r"><span class="c">待っています</span><span class="s">${pcOk===null?'家のPCを確認中':'家のPC OK'}</span></div>`;
  if(c+h!==last){last=c+h;W.className=c;W.innerHTML=h}document.title=s?`${s.dir} ${s.coin}`:'合図の小窓'}
-W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask'){ask();if(es.readyState!==1)connect()}else{const s=sig.shift();if(s&&s.id&&a.dataset.a==='ok')fetch(`${SV}/${topic}-ok`,{method:'POST',body:s.id}).catch(()=>{note='記録を送れませんでした'})}draw()});
+W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask')connect();else{const s=sig.shift();if(s&&s.id&&a.dataset.a==='ok'){rec.push([s.id,s.coin,s.dir,(now()-s.at).toFixed(1)]);save()}}draw()});
+function save(){const v=rec.map(r=>+r[3]).sort((a,b)=>a-b);$('rec').textContent=rec.length?`記録 ${rec.length}回・押すまでの真ん中 ${v[v.length>>1]}秒`:'記録はまだありません';$('csv').hidden=!rec.length}
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffid,通貨,向き,押すまでの秒\n'+rec.map(r=>r.join()).join('\n')],{type:'text/csv'}));a.download='押した記録.csv';a.click()};
 $('snd').onclick=()=>{if(ac){ac.close();ac=null}else{ac=new AudioContext();tone(660,0,.1)}$('snd').textContent='音：'+(ac?'あり':'なし')};
 $('test').onclick=()=>{pre.ETH={dir:'HIGH',at:now()};draw();setTimeout(()=>add({id:'',dir:'HIGH',coin:'ETH',at:now()}),3000)};
 $('go').onclick=async()=>{if(pip)return;if(!('documentPictureInPicture'in window)){$('info').textContent='このブラウザでは浮かぶ小窓を出せません。このページを別の窓にして、業者の画面の横に置いてください。';return}
