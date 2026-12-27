@@ -8,20 +8,20 @@ button{font:inherit;color:var(--tx);background:#262a34;border:1px solid #3a4050;
 #w{min-height:100vh;padding:8px 10px;display:flex;flex-direction:column;gap:6px;transition:background .1s}
 #w.HIGH{background:#0e7a35}#w.LOW{background:#b91c1c}#w.pre{background:#7a5200}#w.bad{background:#3b3f4a}
 .r{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}.b{font-size:32px;font-weight:900;line-height:1.1}.c{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.s{font-size:13px;color:#e6e8ee}.n{font-size:15px;font-weight:700}.bar{height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}.bar i{display:block;height:100%;background:#fff}.r button{padding:5px 12px;font-size:14px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.35)}
+.s{font-size:13px;color:#e6e8ee}.n{font-size:14px;font-weight:700}.t{font-size:20px;font-weight:800;line-height:1.45;margin:2px 0}.t em{font-style:normal;background:#fff;color:#111;border-radius:5px;padding:0 6px}.g{display:flex;gap:8px}.g button{font-size:17px;font-weight:800;padding:11px 8px;background:rgba(0,0,0,.4);border-color:rgba(255,255,255,.45)}.g button:first-child{flex:1;background:#fff;color:#111}#w.new{animation:f .25s 3}@keyframes f{50%{filter:brightness(1.6)}}@media(prefers-reduced-motion:reduce){#w.new{animation:none}}.bar{height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}.bar i{display:block;height:100%;background:#fff}.r button{padding:5px 12px;font-size:14px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.35)}
 </style>
-<style>main{max-width:560px;margin:24px auto;padding:0 16px;line-height:1.8}main h1{font-size:20px}main input{font:inherit;width:100%;padding:8px;border-radius:8px;border:1px solid #3a4050;background:#0e1014;color:var(--tx)}#go{font-size:18px;font-weight:700;background:#14532d;margin:12px 8px 12px 0}#host{border:1px solid #3a4050;border-radius:12px;overflow:hidden;width:320px;max-width:100%}#host #w{min-height:118px}.m{color:var(--mut);font-size:14px}</style>
+<style>main{max-width:560px;margin:24px auto;padding:0 16px;line-height:1.8}main h1{font-size:20px}main input{font:inherit;width:100%;padding:8px;border-radius:8px;border:1px solid #3a4050;background:#0e1014;color:var(--tx)}#go{font-size:18px;font-weight:700;background:#14532d;margin:12px 8px 12px 0}#host{border:1px solid #3a4050;border-radius:12px;overflow:hidden;width:440px;max-width:100%}#host #w{min-height:250px}.m{color:var(--mut);font-size:14px}</style>
 </head><body><main>
 <h1>合図の小窓</h1>
 <div id="set"><label>合図の名前（家のPCの「スマホ通知」に出る aizu- から始まる文字）<input id="tp" autocomplete="off" spellcheck="false" placeholder="aizu-"></label></div>
 <button id="go">小窓を出す</button><button id="snd">音：なし</button> <button id="test">見え方を試す</button>
 <div id="host"><div id="w" aria-live="assertive"></div></div>
 <p><span id="rec">記録はまだありません</span> <button id="csv" hidden>記録を保存（CSV）</button></p>
-<p class="m" id="info">小窓を閉じても、このページを開いている間は合図を受け取ります。このページは閉じないでください。閉じると記録も消えます。</p>
+<p class="m" id="info">小窓を閉じても、このページを開いている間は合図を受け取ります。このページは閉じないでください。シークレットの窓を全部閉じると、記録も消えます。</p>
 <p class="m">このページは合図を見せるだけです。業者の画面には何もしません。注文は自分の手で押します。</p>
 </main>
 <script>
-const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pc=0,pcOk=null,rec=[],open=[],sig=[],pre={},ac=null,pip=null,note='';
+const $=i=>document.getElementById(i),SV=new URLSearchParams(location.search).get('sv')||'https://ntfy.sh';let topic='',es=null,beat=0,pc=0,pcOk=null,rec=[],open=[],seen=new Set(),shown='',sig=[],pre={},ac=null,pip=null,note='';
 const W=$('w'),now=()=>performance.now()/1000,ok=t=>/^aizu-[0-9a-f]{16}$/.test(t);
 // 合図の名前は URL の # の後ろ（サーバーには送られない）
 function begin(t){topic=t;$('set').hidden=true;history.replaceState(null,'',location.pathname+location.search+'#'+t);connect()}
@@ -34,31 +34,34 @@ function got(x,old){const T=x.title||'';
  if(x.topic===topic+'-pc'){if(x.time>=pc){pc=x.time;pcOk=x.message==='OK';note=pcOk?'':x.message}return draw()}
  const m=T.match(/^(?:🟢⬆|🔴⬇) (HIGH|LOW)｜(BTC|ETH)｜3分/u),p=T.match(/^👀 構えて (BTC|ETH) (?:⬆|⬇)(HIGH|LOW)/u);
  if((m||p)&&x.time>=pc){pc=x.time;pcOk=true}
- if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;add({id,dir:m[1],coin:m[2],at:now()-late-old})}
+ if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;const k=T.match(/【今日(\d+)回目】/);add({id,no:k?+k[1]:0,dir:m[1],coin:m[2],at:now()-late-old})}
  else if(p&&old<60){pre[p[1]]={dir:p[2],at:now()-old};tone(520,0,.08);draw()}}
-function add(s){if(now()-s.at>45||(s.id&&sig.some(q=>q.id===s.id)))return;delete pre[s.coin];sig.push(s);(s.dir==='HIGH'?[660,880,1100]:[880,660,440]).forEach((f,i)=>tone(f,i*.12,.11));draw()}
+function add(s){if(now()-s.at>45||(s.id&&seen.has(s.id)))return;if(s.id)seen.add(s.id);delete pre[s.coin];sig.push(s);(s.dir==='HIGH'?[660,880,1100]:[880,660,440]).forEach((f,i)=>tone(f,i*.12,.11));draw()}
 function tone(f,t,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.1;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}
 const NAME='🐢3分先生',mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let last='';
 function draw(){const n=now();sig=sig.filter(s=>n-s.at<=45);for(const k in pre)if(n-pre[k].at>75)delete pre[k];
  if(topic&&n-beat>100)connect();                       // 45秒ごとの生存確認が途切れたら、つなぎ直す
  const off=topic&&(!es||es.readyState!==1),dead=topic&&pcOk!==null&&wall()-pc>2400,s=sig[0],pk=Object.keys(pre)[0];let c='',h='';
- if(s){const e=n-s.at,late=e>30,left=Math.max(0,Math.ceil((late?45:30)-e));c=s.dir;h=`<div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">あと${left}秒</span></div><div class="bar"><i style="width:${Math.round(left/(late?15:30)*100)}%"></i></div><div class="r"><span class="n">${NAME}・${late?'おそめ':'3分'}</span><span><button data-a="ok">押した</button> <button data-a="no">見送り</button></span></div>${sig.length>1?`<div class="s">次：${sig[1].coin} ${sig[1].dir}</div>`:''}`}
+ if(s){const e=n-s.at,late=e>30,left=Math.max(0,Math.ceil((late?45:30)-e));c=s.dir;h=`<div class="r"><span class="n">${NAME}</span><span class="n">${s.no?`今日 ${s.no}回目のエントリー通知`:'エントリー通知'}</span></div><div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">${late?'おそめ ':''}あと${left}秒</span></div><div class="bar"><i style="width:${Math.round(left/(late?15:30)*100)}%"></i></div><div class="t">① 取引画面が <em>${s.coin}・3分</em> か確認<br>② 取引画面の <em>${s.dir}</em> ボタンを押す<br>③ 押したら、下の白いボタンを押す</div><div class="g"><button data-a="ok">✅ 押した（エントリー済み）</button><button data-a="no">見送り</button></div>`}
  else if(!topic){h='<div class="r"><span class="c">名前を入れてください</span></div>'}
  else if(off||dead||pcOk===false){c='bad';h=`<div class="r"><span class="c">⚠ 合図が止まっています</span></div><div class="r"><span class="s">${off?'ネットにつなぎ直しています':dead?'家のPCから知らせがありません':note}</span><button data-a="ask">もう一度</button></div>`}
- else if(pk){c='pre';h=`<div class="r"><span class="c">構えて ${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="s">${NAME}の予告。まだ押さない<br>銘柄と3分を選んで待つ</div>`}
+ else if(pk){c='pre';h=`<div class="r"><span class="n">${NAME}</span><span class="n">予告</span></div><div class="r"><span class="b">構えて</span><span class="c">${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="t">まだ押さない。<br>取引画面で <em>${pk}・3分</em> を選んで待つ。</div>`}
  else h=`<div class="r"><span class="c">待っています</span><span class="s">${pcOk===null?'家のPCを確認中':'家のPC OK'}</span></div>`;
- open=open.filter(o=>o.end>n);if(open.length)h+=`<div class="s">⏳ 判定まで ${open.slice(0,3).map(o=>`${o.coin}${o.dir==='HIGH'?'▲':'▼'} ${mmss(Math.ceil(o.end-n))}`).join('　')}${open.length>3?` ほか${open.length-3}`:''}</div>`;
- if(c+h!==last){last=c+h;W.className=c;W.innerHTML=h}document.title=s?`${s.dir} ${s.coin}`:'合図の小窓'}
-W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask')connect();else{const s=sig.shift();if(s&&a.dataset.a==='ok')open.push({coin:s.coin,dir:s.dir,end:now()+180});if(s&&s.id&&a.dataset.a==='ok'){rec.push([s.id,s.coin,s.dir,(now()-s.at).toFixed(1)]);save()}}draw()});
-function save(){const v=rec.map(r=>+r[3]).sort((a,b)=>a-b);$('rec').textContent=rec.length?`記録 ${rec.length}回・押すまでの真ん中 ${v[v.length>>1]}秒`:'記録はまだありません';$('csv').hidden=!rec.length}
-$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffid,通貨,向き,押すまでの秒\n'+rec.map(r=>r.join()).join('\n')],{type:'text/csv'}));a.download='押した記録.csv';a.click()};
+ open=open.filter(o=>o.end>n);if(open.length||rec.length)h+=`<div class="s">${open.slice(-4).map(o=>`⏳ ${o.no?o.no+'回目 ':''}${o.coin} ${o.dir==='HIGH'?'▲':'▼'}${o.dir}　判定まで ${mmss(Math.ceil(o.end-n))}`).join('<br>')}${open.length&&rec.length?'<br>':''}${rec.length?`✅ 今日エントリーした数：${rec.length}回`:''}</div>`;
+ if(c+h!==last){last=c+h;W.innerHTML=h;const k=s?s.id+s.at:'';W.className=c+(k&&k!==shown?' new':'');if(k!==shown){shown=k;if(k)setTimeout(()=>W.classList.remove('new'),900)}}document.title=s?`${s.dir} ${s.coin}`:'合図の小窓'}
+W.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='ask')connect();else{const s=sig.shift();if(s&&a.dataset.a==='ok')open.push({no:s.no,coin:s.coin,dir:s.dir,end:now()+180});if(s&&s.id&&a.dataset.a==='ok'){rec.push([s.no,new Date().toLocaleTimeString('ja-JP'),s.coin,s.dir,(now()-s.at).toFixed(1),s.id]);keep()}}draw()});
+const today=()=>new Date().toLocaleDateString('ja-JP');
+function keep(){try{localStorage.setItem('aizu_rec',JSON.stringify([today(),rec]))}catch(_){}save()}
+try{const a=JSON.parse(localStorage.getItem('aizu_rec'));if(a&&a[0]===today())rec=a[1]}catch(_){}
+function save(){const v=rec.map(r=>+r[4]).sort((a,b)=>a-b);$('rec').textContent=rec.length?`記録 ${rec.length}回・押すまでの真ん中 ${v[v.length>>1]}秒`:'記録はまだありません';$('csv').hidden=!rec.length}
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff今日の何回目,時刻,通貨,向き,押すまでの秒,id\n'+rec.map(r=>r.join()).join('\n')],{type:'text/csv'}));a.download='押した記録.csv';a.click()};
 $('snd').onclick=()=>{if(ac){ac.close();ac=null}else{ac=new AudioContext();tone(660,0,.1)}$('snd').textContent='音：'+(ac?'あり':'なし')};
-$('test').onclick=()=>{pre.ETH={dir:'HIGH',at:now()};draw();setTimeout(()=>add({id:'',dir:'HIGH',coin:'ETH',at:now()}),3000)};
+$('test').onclick=()=>{pre.ETH={dir:'HIGH',at:now()};draw();setTimeout(()=>add({id:'',no:1,dir:'HIGH',coin:'ETH',at:now()}),3000)};
 $('go').onclick=async()=>{if(pip)return;if(!('documentPictureInPicture'in window)){$('info').textContent='このブラウザでは浮かぶ小窓を出せません。このページを別の窓にして、業者の画面の横に置いてください。';return}
- try{pip=await documentPictureInPicture.requestWindow({width:340,height:205})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
+ try{pip=await documentPictureInPicture.requestWindow({width:440,height:380})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
  pip.document.documentElement.lang='ja';pip.document.head.append($('css').cloneNode(true));pip.document.body.append(W);pip.addEventListener('pagehide',()=>{$('host').append(W);pip=null})};
 // 裏のタブでも止まらない時計
 new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))).onmessage=draw;
-const h0=location.hash.slice(1);if(ok(h0))begin(h0);draw();
+const h0=location.hash.slice(1);if(ok(h0))begin(h0);save();draw();
 </script></body></html>
