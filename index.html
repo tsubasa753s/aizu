@@ -29,7 +29,7 @@ $('tp').oninput=e=>{const t=e.target.value.trim();if(ok(t))begin(t)};
 const wall=()=>Date.now()/1000;
 function connect(){if(es)es.close();beat=now();es=new EventSource(`${SV}/${topic},${topic}-pc/sse`);es.onopen=()=>{beat=now();past()};es.addEventListener('keepalive',()=>beat=now());es.onmessage=e=>{beat=now();try{got(JSON.parse(e.data),0)}catch(_){}}}
 // つないだ時に、直前の1時間分を見る（家のPCの様子と、つなぎ直しの間の取りこぼし）
-async function past(){try{const t=await(await fetch(`${SV}/${topic},${topic}-pc/json?poll=1&since=60m`)).text();for(const l of t.trim().split('\n'))if(l){const x=JSON.parse(l);if(x.event==='message')got(x,Math.max(0,wall()-x.time))}pcOk=pcOk===null?false:pcOk;draw()}catch(_){}}
+async function past(){try{const t=await(await fetch(`${SV}/${topic},${topic}-pc/json?poll=1&since=60m`)).text();for(const l of t.trim().split('\n'))if(l){const x=JSON.parse(l);if(x.event==='message')got(x,Math.max(0,wall()-x.time))}if(pcOk===null){pcOk=false;note='家のPCから知らせがありません'}draw()}catch(_){}}
 function got(x,old){const T=x.title||'';
  if(x.topic===topic+'-pc'){if(x.time>=pc){pc=x.time;pcOk=x.message==='OK';note=pcOk?'':x.message}return draw()}
  const m=T.match(/^(?:🟢⬆|🔴⬇) (HIGH|LOW)｜(BTC|ETH)｜3分/u),p=T.match(/^👀 構えて (BTC|ETH) (?:⬆|⬇)(HIGH|LOW)/u);
