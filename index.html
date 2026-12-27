@@ -54,7 +54,7 @@ $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjec
 $('snd').onclick=()=>{if(ac){ac.close();ac=null}else{ac=new AudioContext();tone(660,0,.1)}$('snd').textContent='音：'+(ac?'あり':'なし')};
 $('test').onclick=()=>{pre.ETH={dir:'HIGH',at:now()};draw();setTimeout(()=>add({id:'',dir:'HIGH',coin:'ETH',at:now()}),3000)};
 $('go').onclick=async()=>{if(pip)return;if(!('documentPictureInPicture'in window)){$('info').textContent='このブラウザでは浮かぶ小窓を出せません。このページを別の窓にして、業者の画面の横に置いてください。';return}
- try{pip=await documentPictureInPicture.requestWindow({width:320,height:120})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
+ try{pip=await documentPictureInPicture.requestWindow({width:340,height:175})}catch(e){$('info').textContent='小窓を出せませんでした：'+e.message;return}
  pip.document.documentElement.lang='ja';pip.document.head.append($('css').cloneNode(true));pip.document.body.append(W);pip.addEventListener('pagehide',()=>{$('host').append(W);pip=null})};
 // 裏のタブでも止まらない時計
 new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))).onmessage=draw;
