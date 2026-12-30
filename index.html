@@ -34,19 +34,19 @@ function got(x,old){const T=x.title||'';
  if(x.topic===topic+'-pc'){if(x.time>=pc){pc=x.time;pcOk=x.message==='OK';note=pcOk?'':x.message}return draw()}
  const m=T.match(/^(?:🟢⬆|🔴⬇) (HIGH|LOW)｜(BTC|ETH)｜3分/u),p=T.match(/^👀 構えて (BTC|ETH) (?:⬆|⬇)(HIGH|LOW)/u);
  if((m||p)&&x.time>=pc){pc=x.time;pcOk=true}
- if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;const k=T.match(/【今日(\d+)回目】/);add({id,no:k?+k[1]:0,dir:m[1],coin:m[2],at:now()-late-old})}
- else if(p&&old<60){pre[p[1]]={dir:p[2],at:now()-old};tone(520,0,.08);draw()}}
+ if(m){const id=(x.actions&&x.actions[0]&&x.actions[0].body)||'',t0=+id.split('_')[0]+1,late=t0>1e9?Math.min(120,Math.max(0,x.time-t0)):0;const k=T.match(/【今日(\d+)回目】/);const nk=((x.message||'').match(/作戦 (\S+)$/)||[])[1]||'🐢3分先生';add({id,nk,no:k?+k[1]:0,dir:m[1],coin:m[2],at:now()-late-old})}
+ else if(p&&old<60){pre[p[1]]={nk:((x.message||'').match(/作戦 (\S+)$/)||[])[1]||'🐢3分先生',dir:p[2],at:now()-old};tone(520,0,.08);draw()}}
 function add(s){if(now()-s.at>45||(s.id&&seen.has(s.id)))return;if(s.id)seen.add(s.id);delete pre[s.coin];sig.push(s);(s.dir==='HIGH'?[660,880,1100]:[880,660,440]).forEach((f,i)=>tone(f,i*.12,.11));draw()}
 function tone(f,t,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.1;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}
-const NAME='🐢3分先生',mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let last='';
 function draw(){const n=now();sig=sig.filter(s=>n-s.at<=45);for(const k in pre)if(n-pre[k].at>75)delete pre[k];
  if(topic&&n-beat>100)connect();                       // 45秒ごとの生存確認が途切れたら、つなぎ直す
  const off=topic&&(!es||es.readyState!==1),dead=topic&&pcOk!==null&&wall()-pc>2400,s=sig[0],pk=Object.keys(pre)[0];let c='',h='';
- if(s){const e=n-s.at,late=e>30,left=Math.max(0,Math.ceil((late?45:30)-e));c=s.dir;h=`<div class="r"><span class="n">${NAME}</span><span class="n">${s.no?`今日 ${s.no}回目のエントリー通知`:'エントリー通知'}</span></div><div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">${late?'おそめ ':''}あと${left}秒</span></div><div class="bar"><i style="width:${Math.round(left/(late?15:30)*100)}%"></i></div><div class="t">① 取引画面が <em>${s.coin}・3分</em> か確認<br>② 取引画面の <em>${s.dir}</em> ボタンを押す<br>③ 押したら、下の白いボタンを押す</div><div class="g"><button data-a="ok">✅ 押した（エントリー済み）</button><button data-a="no">見送り</button></div>`}
+ if(s){const e=n-s.at,late=e>30,left=Math.max(0,Math.ceil((late?45:30)-e));c=s.dir;h=`<div class="r"><span class="n">${s.nk||'🐢3分先生'}</span><span class="n">${s.no?`今日 ${s.no}回目のエントリー通知`:'エントリー通知'}</span></div><div class="r"><span class="b">${s.dir==='HIGH'?'▲':'▼'} ${s.dir}</span><span class="c">${s.coin}</span><span class="c">${late?'おそめ ':''}あと${left}秒</span></div><div class="bar"><i style="width:${Math.round(left/(late?15:30)*100)}%"></i></div><div class="t">① 取引画面が <em>${s.coin}・3分</em> か確認<br>② 取引画面の <em>${s.dir}</em> ボタンを押す<br>③ 押したら、下の白いボタンを押す</div><div class="g"><button data-a="ok">✅ 押した（エントリー済み）</button><button data-a="no">見送り</button></div>`}
  else if(!topic){h='<div class="r"><span class="c">名前を入れてください</span></div>'}
  else if(off||dead||pcOk===false){c='bad';h=`<div class="r"><span class="c">⚠ 合図が止まっています</span></div><div class="r"><span class="s">${off?'ネットにつなぎ直しています':dead?'家のPCから知らせがありません':note}</span><button data-a="ask">もう一度</button></div>`}
- else if(pk){c='pre';h=`<div class="r"><span class="n">${NAME}</span><span class="n">予告</span></div><div class="r"><span class="b">構えて</span><span class="c">${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="t">まだ押さない。<br>取引画面で <em>${pk}・3分</em> を選んで待つ。</div>`}
+ else if(pk){c='pre';h=`<div class="r"><span class="n">${pre[pk].nk||'🐢3分先生'}</span><span class="n">予告</span></div><div class="r"><span class="b">構えて</span><span class="c">${pk} ${pre[pk].dir==='HIGH'?'▲':'▼'}${pre[pk].dir}</span></div><div class="t">まだ押さない。<br>取引画面で <em>${pk}・3分</em> を選んで待つ。</div>`}
  else h=`<div class="r"><span class="c">待っています</span><span class="s">${pcOk===null?'家のPCを確認中':'家のPC OK'}</span></div>`;
  open=open.filter(o=>o.end>n);if(open.length||rec.length)h+=`<div class="s">${open.slice(-4).map(o=>`⏳ ${o.no?o.no+'回目 ':''}${o.coin} ${o.dir==='HIGH'?'▲':'▼'}${o.dir}　判定まで ${mmss(Math.ceil(o.end-n))}`).join('<br>')}${open.length&&rec.length?'<br>':''}${rec.length?`✅ 今日エントリーした数：${rec.length}回`:''}</div>`;
  if(c+h!==last){last=c+h;W.innerHTML=h;const k=s?s.id+s.at:'';W.className=c+(k&&k!==shown?' new':'');if(k!==shown){shown=k;if(k)setTimeout(()=>W.classList.remove('new'),900)}}document.title=s?`${s.dir} ${s.coin}`:'合図の小窓'}
